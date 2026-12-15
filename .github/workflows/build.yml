@@ -41,26 +41,28 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Verify Java
-        run: |
-          echo "JAVA_HOME=$JAVA_HOME"
-          which java
-          java -version
-          echo "PATH=$PATH" >> "$GITHUB_ENV"
-          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK components
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          unset JAVA_HOME
-          export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
-          echo "Using Java: $JAVA_HOME"
+          export JAVA_HOME="$JAVA_HOME"
+          java -version
           if [ -f gradlew ]; then
             chmod +x gradlew
             ./gradlew assembleDebug --no-daemon --stacktrace
@@ -77,3 +79,4 @@ jobs:
             project/**/NullsClient.apk
           if-no-files-found: error
           retention-days: 14
+          
